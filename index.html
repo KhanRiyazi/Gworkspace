@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Workspace Command Center</title>
+    <meta name="claude:search"
+        content="Simple Google Workspace style dashboard for a data analyst in training. App launcher, daily habits side by side for Google tools and your own GitHub work, a repo analyser with deployed, metadata and code buttons, a CMD and PowerShell command copier, and a place for your own JavaScript plugins.">
+    <!--
+  HOW THIS FILE IS ORGANISED (search for the numbers):
+  1 SETTINGS    your GitHub user, folders, links       <- edit first
+  2 APPS        the app launcher tiles
+  3 HABITS      daily Google | Mine pairs
+  4 AREAS       how your repos are sorted (your skills as keywords)
+  5 COMMANDS    CMD / PowerShell commands
+  6 PLUGINS     YOUR OWN CODE goes here
+  Everything else is plumbing: you can ignore it until you want to change it.
+
+  Bootstrap JS runs the tabs. The few Bootstrap styles needed are written below
+  because a hosted page can't load Bootstrap's CSS. On your own GitHub Pages site
+  you may add Bootstrap's CSS <link> here and delete the ".tab-pane" rules.
+-->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <style>
+        /* Colours live here. Change --blue to restyle the whole page. */
+        :root {
+            --bg: #fff;
+            --sf: #f8f9fa;
+            --tx: #202124;
+            --mu: #5f6368;
+            --bd: #dadce0;
+            --blue: #1a73e8;
+            --green: #188038;
+            box-sizing: border-box;
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px)
+        }
+
+        @media (prefers-color-scheme:dark) {
+            :root:not([data-theme="light"]) {
+                --bg: #202124;
+                --sf: #2d2e31;
+                --tx: #e8eaed;
+                --mu: #9aa0a6;
+                --bd: #3c4043;
+                --blue: #8ab4f8;
+                --green: #81c995
+            }
+        }
+
+        :root[data-theme="dark"] {
+            --bg: #202124;
+            --sf: #2d2e31;
+            --tx: #e8eaed;
+            --mu: #9aa0a6;
+            --bd: #3c4043;
+            --blue: #8ab4f8;
+            --green: #81c995
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box
+        }
+
+        html {
+            scroll-padding-top: env(safe-area-inset-top, 0px)
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--tx);
+            font: 15px/1.5 "Google Sans", Roboto, system-ui, -apple-system, "Segoe UI", sans-serif
+        }
+
+        .wrap {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 0 14px 30px
+        }
+
+        .top {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 0
+        }
+
+        .top h1 {
+            font-size: 1.15rem;
+            font-weight: 500;
+            margin: 0;
+            flex: 1
+        }
+
+        .dots i {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            margin-right: 3px
+        }
+
+        .nav {
+            display: flex;
+            gap: 2px;
+            overflow-x: auto;
+            padding: 0;
+            margin: 0 0 14px;
+            list-style: none;
+            border-bottom: 1px solid var(--bd)
+        }
+
+        .nav-link {
+            background: none;
+            border: 0;
+            padding: 10px 14px;
+            color: var(--mu);
+            cursor: pointer;
+            white-space: nowrap;
+            border-bottom: 3px solid transparent;
+            font: inherit
+        }
+
+        .nav-link.active {
+            color: var(--blue);
+            border-bottom-color: var(--blue);
+            font-weight: 500
+        }
+
+        .tab-content>.tab-pane {
+            display: none
+        }
+
+        .tab-content>.active {
+            display: block
+        }
+
+        .mu {
+            color: var(--mu);
+            font-size: .85rem
+        }
+
+        .btn {
+            border: 1px solid var(--bd);
+            background: var(--bg);
+            color: var(--tx);
+            border-radius: 999px;
+            padding: 8px 16px;
+            font: inherit;
+            cursor: pointer
+        }
+
+        .btn.pri,
+        .btn.on {
+            background: var(--blue);
+            color: #fff;
+            border-color: var(--blue)
+        }
+
+        .in {
+            background: var(--bg);
+            color: var(--tx);
+            border: 1px solid var(--bd);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font: inherit;
+            min-width: 0;
+            flex: 1 1 140px
+        }
+
+        textarea.in {
+            width: 100%;
+            min-height: 110px;
+            font: 12px/1.4 ui-monospace, Consolas, monospace
+        }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+            gap: 6px
+        }
+
+        .tile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            padding: 14px 4px;
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--tx);
+            font-size: .8rem
+        }
+
+        .tile:hover {
+            background: var(--sf)
+        }
+
+        .tile b {
+            font-size: 1.7rem;
+            font-weight: 400
+        }
+
+        .card {
+            border: 1px solid var(--bd);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 10px
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 8px;
+            margin: 10px 0
+        }
+
+        .stats .card {
+            margin: 0
+        }
+
+        .stats b {
+            display: block;
+            font-size: 1.5rem;
+            color: var(--blue);
+            font-weight: 500
+        }
+
+        .pair {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 8px
+        }
+
+        .pair.hd b {
+            font-size: .85rem;
+            text-align: center
+        }
+
+        .tool {
+            font-weight: 500;
+            margin: 12px 0 4px
+        }
+
+        .half {
+            border: 1px solid var(--bd);
+            border-top: 3px solid var(--blue);
+            border-radius: 10px;
+            padding: 8px;
+            background: var(--sf);
+            font-size: .85rem
+        }
+
+        .half.m {
+            border-top-color: var(--green)
+        }
+
+        .half input {
+            width: 18px;
+            height: 18px;
+            vertical-align: middle
+        }
+
+        .tag {
+            font-size: .72rem;
+            background: var(--bd);
+            border-radius: 6px;
+            padding: 1px 6px
+        }
+
+        .lk {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 6px
+        }
+
+        .lk a {
+            font-size: .75rem;
+            text-decoration: none;
+            color: var(--blue);
+            border: 1px solid var(--bd);
+            border-radius: 999px;
+            padding: 3px 9px;
+            background: var(--bg)
+        }
+
+        .bar {
+            height: 8px;
+            background: var(--bd);
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 2px 0 8px
+        }
+
+        .bar i {
+            display: block;
+            height: 100%;
+            background: var(--blue)
+        }
+
+        .scroll {
+            overflow-x: auto
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: .82rem
+        }
+
+        td,
+        th {
+            padding: 6px;
+            border-bottom: 1px solid var(--bd);
+            text-align: left;
+            vertical-align: top
+        }
+
+        pre {
+            margin: 0;
+            flex: 1;
+            min-width: 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: var(--sf);
+            border: 1px solid var(--bd);
+            border-radius: 8px;
+            padding: 8px;
+            font-size: 12px
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <div class="top">
+            <span class="dots"><i style="background:#4285f4"></i><i style="background:#ea4335"></i><i
+                    style="background:#fbbc04"></i><i style="background:#34a853"></i></span>
+            <h1>Workspace Command Center</h1>
+            <button class="btn" id="themeBtn" type="button">◐</button>
+        </div>
+
+        <ul class="nav" role="tablist">
+            <li><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tApps" type="button">Apps</button>
+            </li>
+            <li><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tHabits" type="button">Daily
+                    habits</button></li>
+            <li><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tRepos" type="button">My repos</button>
+            </li>
+            <li><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tCmd" type="button">CMD &amp;
+                    PowerShell</button></li>
+            <li><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tCode" type="button">My code</button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane active" id="tApps">
+                <div class="grid" id="apps"></div>
+                <h3 style="font-weight:500;font-size:1rem;margin:18px 0 6px">My sites</h3>
+                <div class="lk" id="sites"></div>
+            </div>
+
+            <div class="tab-pane" id="tHabits">
+                <p class="mu">Rule: after something you already do (tea, opening your laptop), do one tiny step. Left =
+                    learn with Google. Right = build your own.</p>
+                <p class="mu" id="prog"></p>
+                <div id="habits"></div>
+            </div>
+
+            <div class="tab-pane" id="tRepos">
+                <div class="card">
+                    <p class="mu" style="margin-top:0">Paste your repo list here: the output of the <b>gh repo list …
+                            --json</b> command (see the CMD tab) or your hub’s /github/repos. Extra text around it is
+                        fine.</p>
+                    <textarea class="in" id="box" spellcheck="false"
+                        placeholder='[{"name":"my-repo","description":"..."}]'></textarea>
+                    <div class="row" style="margin-top:8px"><button class="btn pri" id="go" type="button">Analyse my
+                            repos</button><span class="mu" id="msg"></span></div>
+                </div>
+                <div id="result" style="display:none">
+                    <div class="stats" id="stats"></div>
+                    <div class="card"><b>Where your repos fit</b>
+                        <div id="bars" style="margin-top:8px"></div>
+                    </div>
+                    <div class="card"><b>Build next</b> <span class="mu">(your 3 smallest areas)</span>
+                        <div id="ideas"></div>
+                    </div>
+                    <div class="card"><input class="in" id="find" placeholder="Search repos…" style="width:100%">
+                        <div class="scroll" style="margin-top:8px">
+                            <table>
+                                <tbody id="rows"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-pane" id="tCmd">
+                <div class="row" style="margin-bottom:8px"><button class="btn on" id="shCmd"
+                        type="button">CMD</button><button class="btn" id="shPs" type="button">PowerShell</button></div>
+                <div class="row"><input class="in" id="fDir" placeholder="Base folder"><input class="in" id="fRepo"
+                        placeholder="Repo name"><input class="in" id="fMsg" placeholder="Commit message"></div>
+                <div id="cmds"></div>
+            </div>
+
+            <div class="tab-pane" id="tCode">
+                <p class="mu">Your own code lives in <b>PLUGINS</b> (section 6 in this file). Each one becomes a button
+                    here and receives your repo list.</p>
+                <div class="row" id="plugs"></div>
+                <pre id="out" style="margin-top:10px;min-height:60px">Load your repos first, then press a button.</pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            /* ===================================================================
+               1 SETTINGS  ▶ CUSTOMIZE: change these to your own details.
+               {user} in any link below is replaced by CONFIG.user.
+               =================================================================== */
+            var CONFIG = {
+                user: 'KhanRiyazi',                    // your GitHub username
+                baseDir: 'C:\\GoogleWorkspace',        // where your repos live on your PC (use \\ for each \)
+                mySites: [                             // [label, address] chips on the Apps tab
+                    ['khanriyazi.in', 'https://khanriyazi.in'],
+                    ['affiliatemath.xyz', 'https://affiliatemath.xyz'],
+                    ['FastAPI portfolio', 'https://mytrain-dzsv.onrender.com']
+                ]
+            };
+
+            /* ===================================================================
+               2 APPS  ▶ CUSTOMIZE: add a tool by adding one line: ['Name','emoji','https://link']
+               =================================================================== */
+            var APPS = [
+                ['Sheets', '📊', 'https://docs.google.com/spreadsheets/'], ['Docs', '📄', 'https://docs.google.com/document/'],
+                ['Drive', '📁', 'https://drive.google.com/'], ['Gmail', '✉️', 'https://mail.google.com/'],
+                ['Calendar', '📅', 'https://calendar.google.com/'], ['Apps Script', '⚙️', 'https://script.google.com/'],
+                ['Colab', '🐍', 'https://colab.research.google.com/'], ['YouTube', '▶️', 'https://studio.youtube.com/'],
+                ['Keep', '📝', 'https://keep.google.com/'], ['Blogger', '✍️', 'https://www.blogger.com/'],
+                ['Kaggle', '🏆', 'https://www.kaggle.com/'], ['Canva', '🎨', 'https://www.canva.com/'],
+                ['Pixel', '📱', 'https://support.google.com/pixelphone'], ['GitHub', '🐙', 'https://github.com/{user}'],
+                ['Cloud', '☁️', 'https://console.cloud.google.com/']
+            ];
+
+            /* ===================================================================
+               3 HABITS  ▶ CUSTOMIZE: one pair per tool.
+               g = Google side [what to do, link]   m = your side [what to do, link]
+               Keep each "what to do" tiny (2 minutes). Keep ids unique, no spaces.
+               =================================================================== */
+            var HABITS = [
+                { id: 'sheets', tool: '📊 Sheets', g: ['Add 1 row and 1 formula', 'https://docs.google.com/spreadsheets/'], m: ['Log 1 real data row for your dataset', 'https://github.com/{user}?tab=repositories&q=sheet'] },
+                { id: 'script', tool: '⚙️ Apps Script', g: ['Write a 5-line function', 'https://developers.google.com/apps-script'], m: ['Automate one repeated task', 'https://github.com/{user}?tab=repositories&q=script'] },
+                { id: 'colab', tool: '🐍 Colab + Python', g: ['Run df.describe()', 'https://colab.research.google.com/'], m: ['Analyse your Sheet with pandas', 'https://github.com/{user}?tab=repositories&q=python'] },
+                { id: 'kaggle', tool: '🏆 Kaggle', g: ['One Kaggle Learn lesson', 'https://www.kaggle.com/learn'], m: ['One notebook on a public dataset', 'https://www.kaggle.com/work'] },
+                { id: 'docs', tool: '📄 Docs and 📝 Keep', g: ['Write: tried, learned, next', 'https://docs.google.com/document/'], m: ['Save 1 insight or SQL trick', 'https://keep.google.com/'] },
+                { id: 'github', tool: '🐙 GitHub', g: ['Read one README', 'https://github.com/googleworkspace'], m: ['Commit once today', 'https://github.com/{user}'] },
+                { id: 'share', tool: '▶️ YouTube and ✍️ Blogger', g: ['Save one tutorial', 'https://studio.youtube.com/'], m: ['Post 1 explainer or note', 'https://www.blogger.com/'] }
+            ];
+
+            /* ===================================================================
+               4 AREAS  ▶ CUSTOMIZE: this is where YOUR SKILLS shape the sorting.
+               Each repo goes to the area whose words match its name (3 points) or
+               description (1 point). Add words you really use. Words shorter than 5
+               letters must match a whole word; longer ones match the start of a word.
+               IDEAS = the starter repo suggested when an area is your smallest.
+               =================================================================== */
+            var AREAS = {
+                sheets: { label: 'Sheets and data', words: ['sheet', 'spreadsheet', 'csv', 'data', 'tracker', 'rdbms', 'json', 'dashboard'] },
+                script: { label: 'Apps Script and Workspace', words: ['script', 'appsscript', 'clasp', 'workspace', 'google'] },
+                python: { label: 'Python and notebooks', words: ['python', 'colab', 'notebook', 'pandas', 'jupyter', 'selenium', 'automation'] },
+                ml: { label: 'AI and ML', words: ['ai', 'ml', 'agentic', 'model', 'predict', 'llm', 'intelligence'] },
+                api: { label: 'APIs and backend', words: ['api', 'fastapi', 'flask', 'django', 'backend', 'saas'] },
+                web: { label: 'Web and portfolio', words: ['html', 'css', 'portfolio', 'landing', 'website', 'blog', 'bootstrap', 'react'] },
+                learn: { label: 'Learning and teaching', words: ['lms', 'course', 'learning', 'training', 'stem', 'school', 'student', 'lab'] }
+            };
+            var IDEAS = {
+                sheets: ['ws-sheets-etl', 'Clean and load CSV or API data into Sheets'],
+                script: ['ws-apps-script-kit', 'clasp starter with triggers and logging'],
+                python: ['ws-colab-eda', 'Reusable EDA notebooks for your Sheets'],
+                ml: ['ws-ml-predictor', 'Train on Sheet data and write predictions back'],
+                api: ['ws-hub', 'FastAPI bridge to Sheets and GitHub'],
+                web: ['ws-kpi-board', 'Static KPI board from a published Sheet'],
+                learn: ['ws-habit-tracker', 'Daily habit tracker for learners']
+            };
+
+            /* ===================================================================
+               5 COMMANDS  ▶ CUSTOMIZE: [title, CMD version, PowerShell version]
+               Leave the PowerShell part out if it is the same. Placeholders:
+               {user} {dir} {repo} {msg}. Use \\ for each \ and ; instead of && for PowerShell 5.
+               =================================================================== */
+            var CMDS = [
+                ['Sign in to GitHub', 'gh auth login'],
+                ['Daily ship: pull, commit, push', 'git pull --rebase && git add . && git commit -m "{msg}" && git push', 'git pull --rebase; git add .; git commit -m "{msg}"; git push'],
+                ['New repo from this folder', 'git init && git add . && git commit -m "{msg}" && gh repo create {repo} --public --source=. --remote=origin --push', 'git init; git add .; git commit -m "{msg}"; gh repo create {repo} --public --source=. --remote=origin --push'],
+                ['Check before pushing', 'git status -sb && git log --oneline -5', 'git status -sb; git log --oneline -5'],
+                ['Export your repo list (paste it in My repos)', 'gh repo list {user} --limit 500 --json name,description,primaryLanguage,updatedAt,homepageUrl,url > repos.json', 'gh repo list {user} --limit 500 --json name,description,primaryLanguage,updatedAt,homepageUrl,url | Out-File -Encoding utf8 repos.json'],
+                ['Copy that list to the clipboard', 'type repos.json | clip', 'Get-Content repos.json -Raw | Set-Clipboard'],
+                ['Pull every repo in this folder', 'for /d %d in (*) do git -C "%d" pull --rebase', 'Get-ChildItem -Directory | ForEach-Object { git -C $_.FullName pull --rebase }'],
+                ['Apps Script: sign in', 'clasp login'],
+                ['Apps Script: push and deploy', 'clasp push && clasp deploy --description "{msg}"', 'clasp push; clasp deploy --description "{msg}"'],
+                ['Google Cloud sign-in', 'gcloud auth login'],
+                ['Python environment', 'py -m venv .venv && .venv\\Scripts\\activate', 'py -m venv .venv; .venv\\Scripts\\Activate.ps1'],
+                ['Download a shared Sheet as CSV', 'curl -L "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/export?format=csv" -o data.csv', 'curl.exe -L "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/export?format=csv" -o data.csv'],
+                ['Start your local hub (window 1)', 'uvicorn main:app --reload'],
+                ['Copy Pixel photos to your PC', 'adb pull /sdcard/DCIM/Camera "{dir}\\pixel_photos"']
+            ];
+
+            /* ===================================================================
+               6 PLUGINS  ▶ THIS IS WHERE YOUR OWN CODE GOES.
+               Each plugin = { label, run(repos, say) }.
+                 repos = list of {name, desc, lang, area, pushed, url, home}
+                 say('text') prints a line in the output box.
+               Copy an example, rename it, write your own logic. Everything runs in
+               your browser (no network calls from this page).
+               =================================================================== */
+            var PLUGINS = [
+                {
+                    label: 'Not updated for 2 years', run: function (repos, say) {
+                        var cut = Date.now() - 2 * 365 * 864e5, n = 0;
+                        repos.forEach(function (r) { if (r.pushed && new Date(r.pushed) < cut) { say(r.name + '  (' + r.pushed.slice(0, 10) + ')'); n++; } });
+                        say('— ' + n + ' repos to archive or refresh');
+                    }
+                },
+                {
+                    label: 'Repos with no description', run: function (repos, say) {
+                        var list = repos.filter(function (r) { return !r.desc }); list.forEach(function (r) { say(r.name) });
+                        say('— ' + list.length + ' need one line of description');
+                    }
+                },
+                {
+                    label: 'Count by language', run: function (repos, say) {
+                        var c = {}; repos.forEach(function (r) { var l = r.lang || '(none)'; c[l] = (c[l] || 0) + 1 });
+                        Object.keys(c).sort(function (a, b) { return c[b] - c[a] }).forEach(function (l) { say(l + ': ' + c[l]) });
+                    }
+                }
+                // ▶ Your idea here, e.g. {label:'Repos with "api" in the name', run:function(repos,say){ ... }}
+            ];
+
+            /* ===================================================================
+               PLUMBING  (you can leave everything below alone)
+               =================================================================== */
+            var $ = function (id) { return document.getElementById(id) };
+            var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] }) };
+            var U = function (s) { return s.split('{user}').join(CONFIG.user) };
+            var a = function (u, l) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + l + '</a>' };
+            var REPOS = [], SH = 'cmd', CC = [];
+
+            /* ---- Apps tab ---- */
+            $('apps').innerHTML = APPS.map(function (p) { return '<a class="tile" href="' + esc(U(p[2])) + '" target="_blank" rel="noopener"><b>' + p[1] + '</b>' + p[0] + '</a>' }).join('');
+            $('sites').innerHTML = CONFIG.mySites.map(function (s) { return a(s[1], s[0]) }).join('');
+
+            /* ---- Habits tab (streaks are saved in this browser only) ---- */
+            function today() { return new Date().toISOString().slice(0, 10) }
+            function yest() { return new Date(Date.now() - 864e5).toISOString().slice(0, 10) }
+            function load() { try { return JSON.parse(localStorage.getItem('ws-habits') || '{}') } catch (e) { return {} } }
+            function save(o) { try { localStorage.setItem('ws-habits', JSON.stringify(o)) } catch (e) { } }
+            function half(id, c, x, s) { var v = s[id] || {}; return '<div class="half ' + c + '"><label><input type="checkbox" data-h="' + id + '"' + (v.last === today() ? ' checked' : '') + '> ' + esc(x[0]) + ' <span class="tag">🔥 ' + (v.n || 0) + '</span></label><div class="lk">' + a(U(x[1]), 'Open') + '</div></div>' }
+            function habits() {
+                var s = load();
+                $('habits').innerHTML = '<div class="pair hd"><b>🟦 Google Workspace</b><b>🟩 My Workspace</b></div>' + HABITS.map(function (h) {
+                    return '<div class="tool">' + esc(h.tool) + '</div><div class="pair">' + half('g-' + h.id, 'g', h.g, s) + half('m-' + h.id, 'm', h.m, s) + '</div>'
+                }).join('');
+                var n = document.querySelectorAll('#habits input:checked').length;
+                $('prog').textContent = 'Today: ' + n + ' of ' + HABITS.length * 2 + ' done';
+            }
+            $('habits').onchange = function (e) {
+                var id = e.target.getAttribute('data-h'); if (!id) return;
+                var s = load(), v = s[id] || { n: 0, last: '' };
+                if (e.target.checked && v.last !== today()) { v.n = (v.last === yest() ? v.n : 0) + 1; v.last = today(); }
+                if (!e.target.checked && v.last === today()) { v.n = Math.max(0, v.n - 1); v.last = v.n ? yest() : ''; }
+                s[id] = v; save(s); habits();
+            };
+
+            /* ---- Repos tab: read the pasted list ---- */
+            function norm(r) { return { name: r.name || '', desc: r.description || '', lang: (r.primaryLanguage && r.primaryLanguage.name) || r.language || '', pushed: r.pushed_at || r.updatedAt || '', home: r.homepageUrl || r.homepage || '', url: r.url || r.html_url || '' } }
+            function parse(t) {
+                t = t.trim();
+                var s = t.indexOf('[{'), e = t.lastIndexOf('}]');            // ignore any text around the list
+                if (s > -1 && e > s) { try { return JSON.parse(t.slice(s, e + 2)).map(norm); } catch (x) { } }
+                var rx = /"name":"((?:[^"\\]|\\.)*)","description":(null|"(?:[^"\\]|\\.)*"),"language":(null|"(?:[^"\\]|\\.)*")/g, m, out = [];
+                while ((m = rx.exec(t))) { try { out.push(norm({ name: JSON.parse('"' + m[1] + '"'), description: JSON.parse(m[2]), language: JSON.parse(m[3]) })); } catch (x) { } }
+                if (out.length) return out;
+                return t.split('\n').filter(Boolean).map(function (l) { var p = l.split('|'); return norm({ name: p[0].trim(), description: (p[1] || '').trim(), language: (p[2] || '').trim() }) });  // "name | description | language"
+            }
+            /* ---- Sort each repo into an area (uses AREAS in section 4) ---- */
+            function tok(s) { return String(s).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean) }
+            function hit(t, w) { return t.some(function (x) { return w.length < 5 ? x === w : x.indexOf(w) > -1 }) ? 1 : 0 }
+            function classify(r) {
+                var nt = tok(r.name), dt = tok(r.desc), best = 0; r.area = 'other';
+                Object.keys(AREAS).forEach(function (k) {
+                    var sc = 0; AREAS[k].words.forEach(function (w) { sc += 3 * hit(nt, w) + hit(dt, w) });
+                    if (sc > best) { best = sc; r.area = k }
+                });
+                return r;
+            }
+            function repoLinks(r) {
+                var n = encodeURIComponent(r.name), u = CONFIG.user;
+                return '<div class="lk">' + a(r.home || ('https://' + u.toLowerCase() + '.github.io/' + n + '/'), '🌐 Deployed') + a('https://api.github.com/repos/' + u + '/' + n, '🧬 Metadata') + a(r.url || ('https://github.com/' + u + '/' + n), '💻 Code') + '</div>';
+            }
+            function rows() {
+                var q = $('find').value.toLowerCase();
+                $('rows').innerHTML = REPOS.filter(function (r) { return !q || (r.name + ' ' + r.desc).toLowerCase().indexOf(q) > -1 }).slice(0, 60).map(function (r) {
+                    return '<tr><td><b>' + esc(r.name) + '</b><div class="mu">' + esc(r.area === 'other' ? 'Unsorted' : AREAS[r.area].label) + '</div>' + repoLinks(r) + '</td></tr>'
+                }).join('');
+            }
+            function analyse() {
+                REPOS = parse($('box').value).filter(function (r) { return r.name }).map(classify);
+                if (!REPOS.length) { $('msg').textContent = 'Nothing found. Paste the repo list first.'; return }
+                $('msg').textContent = ''; $('result').style.display = 'block';
+                var cnt = { other: 0 }; Object.keys(AREAS).forEach(function (k) { cnt[k] = 0 }); REPOS.forEach(function (r) { cnt[r.area]++ });
+                var yr = Date.now() - 365 * 864e5, act = REPOS.filter(function (r) { return r.pushed && new Date(r.pushed) > yr }).length;
+                $('stats').innerHTML = [['Repos', REPOS.length], ['Active this year', act], ['Unsorted', cnt.other]].map(function (s) { return '<div class="card"><b>' + s[1] + '</b><span class="mu">' + s[0] + '</span></div>' }).join('');
+                var mx = Math.max.apply(null, Object.keys(AREAS).map(function (k) { return cnt[k] })) || 1;
+                $('bars').innerHTML = Object.keys(AREAS).sort(function (x, y) { return cnt[y] - cnt[x] }).map(function (k) {
+                    return '<div class="row" style="justify-content:space-between"><span>' + AREAS[k].label + '</span><span class="mu">' + cnt[k] + '</span></div><div class="bar"><i style="width:' + cnt[k] / mx * 100 + '%"></i></div>'
+                }).join('');
+                $('ideas').innerHTML = Object.keys(AREAS).sort(function (x, y) { return cnt[x] - cnt[y] }).slice(0, 3).map(function (k) {
+                    var i = IDEAS[k]; return '<div style="margin-top:8px"><b>' + esc(i[0]) + '</b> <span class="mu">' + esc(i[1]) + '</span><div class="lk">' + a('https://github.com/new?name=' + encodeURIComponent(i[0]) + '&description=' + encodeURIComponent(i[1]), '➕ Create on GitHub') + '</div></div>'
+                }).join('');
+                rows();
+            }
+            $('go').onclick = analyse; $('find').oninput = rows;
+
+            /* ---- CMD / PowerShell tab ---- */
+            function fill(s) {
+                var v = { user: CONFIG.user, dir: $('fDir').value || CONFIG.baseDir, repo: $('fRepo').value || 'my-repo', msg: $('fMsg').value || 'daily commit' };
+                Object.keys(v).forEach(function (k) { s = s.split('{' + k + '}').join(v[k]) }); return s;
+            }
+            function cmds() {
+                CC = []; $('cmds').innerHTML = CMDS.map(function (c) {
+                    var s = fill(SH === 'ps' ? (c[2] || c[1]) : c[1]); CC.push(s);
+                    return '<div class="mu" style="margin-top:10px">' + esc(c[0]) + '</div><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><pre>' + esc(s) + '</pre><button class="btn" data-c="' + (CC.length - 1) + '" type="button">Copy</button></div>'
+                }).join('');
+            }
+            $('cmds').onclick = function (e) {
+                var b = e.target.closest('[data-c]'); if (!b) return;
+                try { navigator.clipboard.writeText(CC[+b.getAttribute('data-c')]).then(function () { b.textContent = '✓' }, function () { b.textContent = 'Select' }); } catch (x) { b.textContent = 'Select'; }
+            };
+            $('shCmd').onclick = function () { SH = 'cmd'; $('shCmd').className = 'btn on'; $('shPs').className = 'btn'; cmds() };
+            $('shPs').onclick = function () { SH = 'ps'; $('shPs').className = 'btn on'; $('shCmd').className = 'btn'; cmds() };
+            ['fDir', 'fRepo', 'fMsg'].forEach(function (id) { $(id).oninput = cmds });
+
+            /* ---- My code tab: turns PLUGINS into buttons ---- */
+            $('plugs').innerHTML = PLUGINS.map(function (p, i) { return '<button class="btn" data-p="' + i + '" type="button">' + esc(p.label) + '</button>' }).join('');
+            $('plugs').onclick = function (e) {
+                var b = e.target.closest('[data-p]'); if (!b) return;
+                var lines = [], say = function (t) { lines.push(String(t)) };
+                if (!REPOS.length) { $('out').textContent = 'Load your repos first (My repos tab).'; return; }
+                try { PLUGINS[+b.getAttribute('data-p')].run(REPOS, say); } catch (x) { say('Error in your plugin: ' + x.message); }
+                $('out').textContent = lines.join('\n') || '(no output)';
+            };
+
+            /* ---- Theme button + start-up ---- */
+            $('themeBtn').onclick = function () { var r = document.documentElement, d = r.getAttribute('data-theme') === 'dark' || (!r.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches); r.setAttribute('data-theme', d ? 'light' : 'dark') };
+            $('fDir').value = CONFIG.baseDir; habits(); cmds();
+        })();
+    </script>
+</body>
+
+</html>
